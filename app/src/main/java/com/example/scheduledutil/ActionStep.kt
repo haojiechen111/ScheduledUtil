@@ -1,7 +1,7 @@
 package com.example.scheduledutil
 
-import org.json.JSONObject
 import java.util.UUID
+import org.json.JSONObject
 
 enum class StepType {
     LAUNCH_APP,
@@ -48,7 +48,56 @@ data class ActionStep(
     val patternData: String = "",
     val unlockWaitMs: Long = 1200L,
     val patternDurationMs: Long = 800L,
+    /** 点击后应消失的文字（如「下班打卡」） */
+    val verifyGoneText: String = "",
+    /** 点击后应出现的文字，分号分隔（如「已打卡」） */
+    val verifyTexts: String = "",
+    val verifyTimeoutMs: Long = 0L,
 ) {
+
+    fun effectiveVerifyGoneText(): String = when {
+        verifyGoneText.isNotBlank() -> verifyGoneText
+        type == StepType.GESTURE ->
+            clickText.takeIf { it.isNotBlank() && it != "新步骤" }.orEmpty()
+        else -> ""
+    }
+
+    fun verifyTextList(): List<String> =
+        verifyTexts.split(";")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
+    fun effectiveVerifyTimeoutMs(): Long =
+        if (verifyTimeoutMs > 0L) verifyTimeoutMs else ExecutionConfig.CLICK_VERIFY_TIMEOUT_MS
+
+    fun needsClickVerification(): Boolean =
+        verifyGoneText.isNotBlank() ||
+            verifyTextList().isNotEmpty() ||
+            (type == StepType.GESTURE && effectiveVerifyGoneText().isNotBlank())
+
+    /** 根据已知打卡坐标补全验证配置 */
+    fun withPunchDefaults(): ActionStep {
+        if (type != StepType.GESTURE) return this
+        return when (patternData.trim()) {
+            "517,930" -> copy(
+                label = label.ifBlank { "上班打卡" },
+                clickText = clickText.takeIf { it.isNotBlank() && it != "新步骤" } ?: "上班打卡",
+                verifyGoneText = verifyGoneText.ifBlank { "上班打卡" },
+            )
+            "549,1293" -> copy(
+                label = label.ifBlank { "下班打卡" },
+                clickText = clickText.takeIf { it.isNotBlank() && it != "新步骤" } ?: "下班打卡",
+                verifyGoneText = verifyGoneText.ifBlank { "下班打卡" },
+            )
+            else -> this
+        }
+    }
+
+    fun isPunchGesture(): Boolean {
+        if (type != StepType.GESTURE) return false
+        if (patternData.trim() in PUNCH_PATTERNS) return true
+        return effectiveVerifyGoneText().contains("打卡") || clickText.contains("打卡")
+    }
 
     fun systemActionKind(): SystemActionKind = SystemActionKind.fromString(systemAction)
 
@@ -92,6 +141,7 @@ data class ActionStep(
             } else {
                 append(" · 未录制")
             }
+            effectiveVerifyGoneText().takeIf { it.isNotBlank() }?.let { append(" · 验证消失「$it」") }
             append(" · ${patternDurationMs}ms · 后等待 ${delayMs}ms")
         }
     }
@@ -114,9 +164,14 @@ data class ActionStep(
         put("patternData", patternData)
         put("unlockWaitMs", unlockWaitMs)
         put("patternDurationMs", patternDurationMs)
+        put("verifyGoneText", verifyGoneText)
+        put("verifyTexts", verifyTexts)
+        put("verifyTimeoutMs", verifyTimeoutMs)
     }
 
     companion object {
+        private val PUNCH_PATTERNS = setOf("517,930", "549,1293")
+
         fun fromJson(obj: JSONObject): ActionStep = ActionStep(
             id = obj.optString("id", UUID.randomUUID().toString()),
             type = StepType.fromString(obj.optString("type", StepType.CLICK_TEXT.name)),
@@ -135,7 +190,10 @@ data class ActionStep(
             patternData = obj.optString("patternData", ""),
             unlockWaitMs = obj.optLong("unlockWaitMs", 1200L),
             patternDurationMs = obj.optLong("patternDurationMs", 800L),
-        )
+            verifyGoneText = obj.optString("verifyGoneText", ""),
+            verifyTexts = obj.optString("verifyTexts", ""),
+            verifyTimeoutMs = obj.optLong("verifyTimeoutMs", 0L),
+        ).withPunchDefaults()
 
         fun wakeUnlockStep(
             mode: UnlockMode = UnlockMode.WAKE_ONLY,

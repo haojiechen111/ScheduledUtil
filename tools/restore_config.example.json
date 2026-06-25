@@ -1,0 +1,11 @@
+{
+  "remote": {
+    "enabled": true,
+    "base_url": "https://你的函数URL.ap-guangzhou.tencentscf.com",
+    "device_id": "phone-xxxxxxxx",
+    "token": "你的远程密钥",
+    "poll_interval_sec": 30,
+    "default_task_code": 1007
+  },
+  "unlock_secret": "你的锁屏数字密码"
+}

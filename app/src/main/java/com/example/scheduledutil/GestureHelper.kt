@@ -5,10 +5,13 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 object GestureHelper {
+
+    private const val TAG = "GestureHelper"
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -42,8 +45,30 @@ object GestureHelper {
             val dispatched = dispatchGesture(service, points, durationMs) { success ->
                 if (cont.isActive) cont.resume(success)
             }
-            if (!dispatched && cont.isActive) cont.resume(false)
+            if (!dispatched && cont.isActive) {
+                Log.w(TAG, "dispatchGesture 未派发（系统未接受手势）")
+                cont.resume(false)
+            }
         }
+    }
+
+    /** 从屏幕底部边缘上滑（锁屏解锁常用） */
+    suspend fun swipeUpFromBottom(
+        centerX: Float,
+        screenHeight: Float,
+        durationMs: Long = 700L
+    ): Boolean {
+        val startY = screenHeight - 8f
+        val endY = screenHeight * 0.18f
+        val midY = screenHeight * 0.55f
+        return drawPathAndWait(
+            listOf(
+                centerX to startY,
+                centerX to midY,
+                centerX to endY,
+            ),
+            durationMs
+        )
     }
 
     private fun dispatchGesture(
@@ -77,6 +102,7 @@ object GestureHelper {
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
+                    Log.w(TAG, "dispatchGesture 被系统取消")
                     onFinished(false)
                 }
             }

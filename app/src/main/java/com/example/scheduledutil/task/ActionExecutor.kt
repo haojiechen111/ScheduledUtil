@@ -10,6 +10,8 @@ import com.example.scheduledutil.RunLogger
 import com.example.scheduledutil.StepType
 import com.example.scheduledutil.GestureHelper
 import com.example.scheduledutil.help.AccessibilityHelper
+import com.example.scheduledutil.help.ClickVerifier
+import com.example.scheduledutil.help.PunchDialogHelper
 import com.example.scheduledutil.help.GesturePathCodec
 import com.example.scheduledutil.help.ScreenshotHelper
 import com.example.scheduledutil.help.UnlockHelper
@@ -66,8 +68,7 @@ object ActionExecutor {
             val stepNo = "${index + 1}/${steps.size}"
             val clickTimeout = resolveClickTimeout(step, justLaunchedApp)
             val nextStep = steps.getOrNull(index + 1)
-            val nextClickText =
-                if (nextStep?.type == StepType.CLICK_TEXT) nextStep.clickText else ""
+            val nextClickText = nextStepHint(nextStep)
             val success = runStepWithRetry(
                 context,
                 step,
@@ -98,6 +99,15 @@ object ActionExecutor {
                         context,
                         TAG,
                         "解锁失败，已中止后续步骤",
+                        requestCode
+                    )
+                    return false
+                }
+                if (step.needsClickVerification() && ExecutionConfig.ABORT_ON_VERIFY_FAILURE) {
+                    RunLogger.error(
+                        context,
+                        TAG,
+                        "关键点击未生效，已中止后续步骤",
                         requestCode
                     )
                     return false
@@ -136,6 +146,12 @@ object ActionExecutor {
         }
     }
 
+    private fun nextStepHint(step: ActionStep?): String = when (step?.type) {
+        StepType.CLICK_TEXT -> step.clickText
+        StepType.GESTURE -> step.effectiveVerifyGoneText()
+        else -> ""
+    }
+
     private fun resolveClickTimeout(step: ActionStep, afterLaunch: Boolean): Long {
         if (step.type != StepType.CLICK_TEXT) return step.timeoutMs
         return if (afterLaunch) {
@@ -155,7 +171,8 @@ object ActionExecutor {
         launchedPackage: String,
         nextClickText: String
     ): Boolean {
-        repeat(ExecutionConfig.STEP_MAX_RETRIES) { attempt ->
+        val maxAttempts = if (step.isPunchGesture()) 1 else ExecutionConfig.STEP_MAX_RETRIES
+        repeat(maxAttempts) { attempt ->
             if (attempt > 0) {
                 RunLogger.warn(
                     context,
@@ -291,34 +308,192 @@ object ActionExecutor {
             }
 
             StepType.GESTURE -> {
-                val points = GesturePathCodec.parse(step.patternData)
-                if (points.isEmpty()) {
-                    RunLogger.error(context, TAG, "手势步骤未录制路径", requestCode)
-                    return false
-                }
-                val duration = step.patternDurationMs.coerceAtLeast(100L)
-                if (points.size == 1) {
-                    GestureHelper.click(points[0].first, points[0].second)
-                    RunLogger.info(
-                        context,
-                        TAG,
-                        "手势点击 (${points[0].first.toInt()}, ${points[0].second.toInt()})",
-                        requestCode
-                    )
+                if (step.isPunchGesture()) {
+                    runPunchGestureStep(context, step, requestCode)
                 } else {
-                    GestureHelper.drawPath(points, duration)
-                    RunLogger.info(
-                        context,
-                        TAG,
-                        "手势滑动 ${points.size} 点 · ${duration}ms",
-                        requestCode
-                    )
+                    runGestureStep(context, step, requestCode)
                 }
-                delay(duration + 200L)
-                if (step.delayMs > 0) delay(step.delayMs)
-                true
             }
         }
+    }
+
+    private suspend fun runPunchGestureStep(
+        context: Context,
+        step: ActionStep,
+        requestCode: Int?
+    ): Boolean {
+        val points = GesturePathCodec.parse(step.patternData)
+        if (points.isEmpty()) {
+            RunLogger.error(context, TAG, "手势步骤未录制路径", requestCode)
+            return false
+        }
+
+        val goneText = step.effectiveVerifyGoneText()
+        val appearTexts = step.verifyTextList()
+        val verifyTimeout = step.effectiveVerifyTimeoutMs()
+        val duration = step.patternDurationMs.coerceAtLeast(100L)
+        val punchPoint = points.first()
+
+        var dialogDismissals = 0
+        var punchClicked = false
+
+        suspend fun dispatchPunch(): Boolean {
+            if (punchClicked) return true
+            if (goneText.isNotBlank()) {
+                val visible = ClickVerifier.waitUntilVisible(
+                    context,
+                    goneText,
+                    ExecutionConfig.PUNCH_BUTTON_WAIT_MS,
+                    requestCode
+                )
+                if (!visible) {
+                    RunLogger.error(context, TAG, "打卡按钮未出现: 「$goneText」", requestCode)
+                    return false
+                }
+            }
+            RunLogger.info(
+                context,
+                TAG,
+                "手势点击 (${punchPoint.first.toInt()}, ${punchPoint.second.toInt()})",
+                requestCode
+            )
+            val ok = if (points.size == 1) {
+                GestureHelper.drawPathAndWait(listOf(punchPoint), duration)
+            } else {
+                GestureHelper.drawPathAndWait(points, duration)
+            }
+            if (!ok) {
+                RunLogger.warn(context, TAG, "手势未成功派发", requestCode)
+                return false
+            }
+            punchClicked = true
+            return true
+        }
+
+        suspend fun handleDialog(): PunchDialogHelper.PunchDialogOutcome {
+            return PunchDialogHelper.handleInPunchStep(
+                context,
+                requestCode,
+                dialogDismissals
+            ) {
+                dispatchPunch()
+            }.also { outcome ->
+                if (outcome != PunchDialogHelper.PunchDialogOutcome.NO_DIALOG) {
+                    dialogDismissals++
+                }
+            }
+        }
+
+        when (handleDialog()) {
+            PunchDialogHelper.PunchDialogOutcome.STOP_STEP_CONTINUE_FLOW -> {
+                if (step.delayMs > 0) delay(step.delayMs)
+                return true
+            }
+            PunchDialogHelper.PunchDialogOutcome.PUNCH_FAILED -> return false
+            PunchDialogHelper.PunchDialogOutcome.PUNCHED -> Unit
+            PunchDialogHelper.PunchDialogOutcome.NO_DIALOG -> {
+                if (!dispatchPunch()) return false
+            }
+        }
+
+        delay(500)
+
+        when (handleDialog()) {
+            PunchDialogHelper.PunchDialogOutcome.STOP_STEP_CONTINUE_FLOW -> {
+                if (step.delayMs > 0) delay(step.delayMs)
+                return true
+            }
+            PunchDialogHelper.PunchDialogOutcome.PUNCH_FAILED -> return false
+            else -> Unit
+        }
+
+        if (step.needsClickVerification()) {
+            val ok = ClickVerifier.waitUntilEffect(
+                context,
+                goneText,
+                appearTexts,
+                verifyTimeout,
+                requestCode
+            )
+            if (!ok) {
+                if (PunchDialogHelper.hasBottomSheetDialog() && dialogDismissals < 2) {
+                    when (handleDialog()) {
+                        PunchDialogHelper.PunchDialogOutcome.STOP_STEP_CONTINUE_FLOW -> {
+                            if (step.delayMs > 0) delay(step.delayMs)
+                            return true
+                        }
+                        else -> return false
+                    }
+                }
+                return false
+            }
+        }
+
+        if (step.delayMs > 0) delay(step.delayMs)
+        return true
+    }
+
+    private suspend fun runGestureStep(
+        context: Context,
+        step: ActionStep,
+        requestCode: Int?
+    ): Boolean {
+        val points = GesturePathCodec.parse(step.patternData)
+        if (points.isEmpty()) {
+            RunLogger.error(context, TAG, "手势步骤未录制路径", requestCode)
+            return false
+        }
+
+        val goneText = step.effectiveVerifyGoneText()
+        val appearTexts = step.verifyTextList()
+        val verifyTimeout = step.effectiveVerifyTimeoutMs()
+
+        if (goneText.isNotBlank()) {
+            val visible = ClickVerifier.waitUntilVisible(
+                context,
+                goneText,
+                ExecutionConfig.PUNCH_BUTTON_WAIT_MS,
+                requestCode
+            )
+            if (!visible) {
+                RunLogger.error(context, TAG, "打卡按钮未出现: 「$goneText」", requestCode)
+                return false
+            }
+        }
+
+        val duration = step.patternDurationMs.coerceAtLeast(100L)
+        val dispatched = if (points.size == 1) {
+            val point = points.first()
+            RunLogger.info(
+                context,
+                TAG,
+                "手势点击 (${point.first.toInt()}, ${point.second.toInt()})",
+                requestCode
+            )
+            GestureHelper.drawPathAndWait(listOf(point), duration)
+        } else {
+            RunLogger.info(context, TAG, "手势滑动 ${points.size} 点 · ${duration}ms", requestCode)
+            GestureHelper.drawPathAndWait(points, duration)
+        }
+
+        if (!dispatched) {
+            RunLogger.warn(context, TAG, "手势未成功派发", requestCode)
+            return false
+        }
+
+        if (step.needsClickVerification()) {
+            val ok = ClickVerifier.waitUntilEffect(
+                context,
+                goneText,
+                appearTexts,
+                verifyTimeout,
+                requestCode
+            )
+            if (!ok) return false
+        }
+
+        if (step.delayMs > 0) delay(step.delayMs)
+        return true
     }
 
     private suspend fun waitAndClick(
@@ -330,28 +505,50 @@ object ActionExecutor {
         val start = System.currentTimeMillis()
         var lastLog = 0L
 
+        val goneText = step.effectiveVerifyGoneText()
+        val appearTexts = step.verifyTextList()
+        val verifyTimeout = step.effectiveVerifyTimeoutMs()
+
         while (System.currentTimeMillis() - start < timeoutMs) {
-            val success = NodeHelper.clickText(
+            val dispatched = NodeHelper.clickText(
                 text = step.clickText,
                 viewId = step.viewId,
                 fallbackX = step.fallbackX,
                 fallbackY = step.fallbackY,
                 useFallback = step.useFallback
             )
-            if (success) {
+            if (!dispatched) {
+                val elapsed = System.currentTimeMillis() - start
+                if (elapsed - lastLog > 5000) {
+                    RunLogger.info(
+                        context,
+                        TAG,
+                        "等待「${step.clickText}」… ${elapsed / 1000}s",
+                        requestCode
+                    )
+                    lastLog = elapsed
+                }
+                delay(800)
+                continue
+            }
+
+            RunLogger.info(context, TAG, "点击已派发: ${step.clickText}", requestCode)
+            if (!step.needsClickVerification()) {
                 RunLogger.info(context, TAG, "点击成功: ${step.clickText}", requestCode)
                 return true
             }
-            val elapsed = System.currentTimeMillis() - start
-            if (elapsed - lastLog > 5000) {
-                RunLogger.info(
+            if (ClickVerifier.waitUntilEffect(
                     context,
-                    TAG,
-                    "等待「${step.clickText}」… ${elapsed / 1000}s",
+                    goneText,
+                    appearTexts,
+                    verifyTimeout,
                     requestCode
                 )
-                lastLog = elapsed
+            ) {
+                RunLogger.info(context, TAG, "点击成功: ${step.clickText}", requestCode)
+                return true
             }
+            RunLogger.warn(context, TAG, "点击已派发但未生效，重试…", requestCode)
             delay(800)
         }
 

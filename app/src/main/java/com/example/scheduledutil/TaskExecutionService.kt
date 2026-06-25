@@ -22,7 +22,7 @@ class TaskExecutionService : Service() {
 
     companion object {
         private const val TAG = "TaskExecutionService"
-        private const val CHANNEL_ID = "task_execution"
+        private const val CHANNEL_ID = "task_execution_v2"
         private const val NOTIFICATION_ID = 2001
 
         const val EXTRA_REQUEST_CODE = "requestCode"
@@ -161,10 +161,12 @@ class TaskExecutionService : Service() {
         val channel = NotificationChannel(
             CHANNEL_ID,
             "定时任务执行",
-            NotificationManager.IMPORTANCE_HIGH
+            NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = "到点自动执行无障碍流程"
-            setShowBadge(true)
+            setShowBadge(false)
+            enableVibration(false)
+            setSound(null, null)
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }

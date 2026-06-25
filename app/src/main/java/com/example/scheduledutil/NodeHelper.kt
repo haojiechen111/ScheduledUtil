@@ -43,6 +43,52 @@ object NodeHelper {
         }
     }
 
+    /** 合并所有匹配文案节点的屏幕区域 */
+    fun unionBoundsForText(text: String, viewId: String = ""): Rect? {
+        val service = AutoAccessibilityService.instance ?: return null
+        val union = Rect()
+        var found = false
+        for (root in collectRoots(service)) {
+            for (node in findMatchingNodes(root, text, viewId)) {
+                val rect = Rect()
+                node.getBoundsInScreen(rect)
+                if (rect.width() <= 0 || rect.height() <= 0) continue
+                if (!found) {
+                    union.set(rect)
+                    found = true
+                } else {
+                    union.union(rect)
+                }
+            }
+        }
+        return if (found) union else null
+    }
+
+    /** 飞书底部弹窗：中线以下为弹窗，中线以上为蒙层，点蒙层可关闭 */
+    fun upperScrimTapPoints(): List<Pair<Float, Float>> {
+        val service = AutoAccessibilityService.instance ?: return emptyList()
+        val metrics = service.resources.displayMetrics
+        val screenW = metrics.widthPixels.toFloat()
+        val screenH = metrics.heightPixels.toFloat()
+        val maxY = screenH / 2f - 72f
+        val minY = 140f
+        fun y(ratio: Float) = (screenH * ratio).coerceIn(minY, maxY)
+        return listOf(
+            screenW / 2f to y(0.30f),
+            screenW / 2f to y(0.22f),
+            screenW * 0.28f to y(0.28f),
+            screenW * 0.72f to y(0.28f),
+        )
+    }
+
+    /** 点击屏幕上方的蒙层区域（用于关闭底部半屏弹窗） */
+    fun tapUpperScrim(): Boolean {
+        val point = upperScrimTapPoints().firstOrNull() ?: return false
+        GestureHelper.click(point.first, point.second)
+        Log.i(TAG, "点击上蒙层: (${point.first}, ${point.second})")
+        return true
+    }
+
     private fun collectRoots(service: AutoAccessibilityService): List<AccessibilityNodeInfo> {
         val roots = linkedSetOf<AccessibilityNodeInfo>()
         service.rootInActiveWindow?.let { roots.add(it) }

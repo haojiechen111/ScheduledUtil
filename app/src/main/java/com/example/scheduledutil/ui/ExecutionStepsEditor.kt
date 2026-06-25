@@ -816,6 +816,25 @@ private fun StepEditorCard(
                         label = "手势时长 (ms)",
                         onValueChange = { onUpdate(step.copy(patternDurationMs = it)) }
                     )
+                    OutlinedTextField(
+                        value = step.verifyGoneText,
+                        onValueChange = { onUpdate(step.copy(verifyGoneText = it)) },
+                        label = { Text("点击后应消失（如 下班打卡）") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = step.verifyTexts,
+                        onValueChange = { onUpdate(step.copy(verifyTexts = it)) },
+                        label = { Text("点击后应出现（分号分隔，可选）") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    LongField(
+                        value = step.verifyTimeoutMs,
+                        label = "验证超时 (ms，0=默认)",
+                        onValueChange = { onUpdate(step.copy(verifyTimeoutMs = it)) }
+                    )
                     LongField(
                         value = step.delayMs,
                         label = "完成后等待 (ms)",

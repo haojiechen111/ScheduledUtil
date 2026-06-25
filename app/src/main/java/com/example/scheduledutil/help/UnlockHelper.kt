@@ -36,70 +36,133 @@ object UnlockHelper {
     )
 
     suspend fun wakeAndUnlock(context: Context, step: ActionStep): Boolean {
-        WakeHelper.wakeScreen(context)
-        val wakeWait = maxOf(step.unlockWaitMs, 1_800L)
-        delay(wakeWait)
+        WakeHelper.holdScreenOn(context)
+        try {
+            WakeHelper.wakeScreen(context)
+            val wakeWait = maxOf(step.unlockWaitMs, ExecutionConfig.UNLOCK_WAKE_WAIT_MS)
+            delay(wakeWait)
+            waitForKeyguardUiReady(context)
 
-        return when (step.unlockModeEnum()) {
-            UnlockMode.WAKE_ONLY -> {
-                val unlocked = dismissSwipeLock(context)
-                if (unlocked) {
-                    RunLogger.info(context, TAG, "亮屏并上滑解锁成功")
-                    Log.e(TAG, "亮屏并上滑解锁成功")
-                } else {
-                    RunLogger.error(
-                        context,
-                        TAG,
-                        "仍停留在锁屏（上滑解锁未成功），请检查是否无密码锁或增大亮屏等待"
-                    )
-                    Log.e(TAG, "仍停留在锁屏")
-                }
-                unlocked
+            val mode = step.unlockModeEnum()
+            if (mode in setOf(UnlockMode.PIN, UnlockMode.PASSWORD) && step.unlockSecret.isBlank()) {
+                RunLogger.error(
+                    context,
+                    TAG,
+                    "已选择${mode.displayName()}但未填写密码，请在解锁步骤中填写"
+                )
+                return false
             }
 
-            UnlockMode.PIN, UnlockMode.PASSWORD,
-            UnlockMode.PATTERN_CELLS, UnlockMode.PATTERN_COORDS -> {
-                preparePasswordEntry(context)
-                val entered = when (step.unlockModeEnum()) {
-                    UnlockMode.PIN -> enterByKeypad(context, step.unlockSecret)
-                    UnlockMode.PASSWORD -> {
-                        if (enterPasswordField(step.unlockSecret)) {
-                            true
-                        } else {
-                            enterByKeypad(context, step.unlockSecret)
+            return when (mode) {
+                UnlockMode.WAKE_ONLY -> unlockWakeOnly(context, step)
+
+                UnlockMode.PIN, UnlockMode.PASSWORD,
+                UnlockMode.PATTERN_CELLS, UnlockMode.PATTERN_COORDS -> {
+                    preparePasswordEntry(context)
+                    val entered = when (mode) {
+                        UnlockMode.PIN -> enterByKeypad(context, step.unlockSecret)
+                        UnlockMode.PASSWORD -> {
+                            if (enterPasswordField(step.unlockSecret)) {
+                                true
+                            } else {
+                                enterByKeypad(context, step.unlockSecret)
+                            }
                         }
-                    }
-                    UnlockMode.PATTERN_CELLS, UnlockMode.PATTERN_COORDS -> {
-                        val points = parsePatternPoints(context, step)
-                        if (points.size < 2) {
-                            RunLogger.error(context, TAG, "手势点位不足，请配置 patternData")
-                            Log.e(TAG, "手势点位不足")
-                            false
-                        } else {
-                            val drawn = GestureHelper.drawPathAndWait(points, step.patternDurationMs)
-                            RunLogger.info(context, TAG, "已绘制手势解锁 ${points.size} 点")
-                            drawn
+                        UnlockMode.PATTERN_CELLS, UnlockMode.PATTERN_COORDS -> {
+                            val points = parsePatternPoints(context, step)
+                            if (points.size < 2) {
+                                RunLogger.error(context, TAG, "手势点位不足，请配置 patternData")
+                                Log.e(TAG, "手势点位不足")
+                                false
+                            } else {
+                                val drawn = GestureHelper.drawPathAndWait(points, step.patternDurationMs)
+                                RunLogger.info(context, TAG, "已绘制手势解锁 ${points.size} 点")
+                                drawn
+                            }
                         }
+                        else -> true
                     }
-                    else -> true
+                    if (!entered) return false
+                    delay(600)
+                    val unlocked = waitUntilUnlocked(context, maxWaitMs = 4_000L)
+                    if (!unlocked) {
+                        RunLogger.error(context, TAG, "密码/手势输入后仍停留在锁屏")
+                    }
+                    unlocked
                 }
+            }
+        } finally {
+            WakeHelper.releaseHold()
+        }
+    }
+
+    /** 夜间唤醒后锁屏动画可能较慢，先等到界面可交互再滑 */
+    private suspend fun waitForKeyguardUiReady(context: Context) {
+        if (KeyguardHelper.isLikelyUnlocked(context)) return
+
+        val deadline = System.currentTimeMillis() + ExecutionConfig.UNLOCK_KEYGUARD_READY_MS
+        while (System.currentTimeMillis() < deadline) {
+            if (KeyguardHelper.isLikelyUnlocked(context)) return
+            if (KeyguardHelper.isSwipeLockScreenShowing(context)) {
+                RunLogger.info(context, TAG, "锁屏界面已就绪，开始上滑")
+                return
+            }
+            if (isUnlockKeypadVisible()) return
+            if (AutoAccessibilityService.instance?.rootInActiveWindow != null) {
+                RunLogger.info(context, TAG, "锁屏节点树已就绪，开始上滑")
+                return
+            }
+            delay(250)
+        }
+        RunLogger.warn(context, TAG, "等待锁屏界面超时，仍尝试上滑")
+    }
+
+    /**
+     * 仅亮屏：先上滑；若已出现 PIN 键盘且配置了密码则继续输入（荣耀/华为常见）
+     */
+    private suspend fun unlockWakeOnly(context: Context, step: ActionStep): Boolean {
+        dismissSwipeLock(context)
+
+        if (KeyguardHelper.isLikelyUnlocked(context)) {
+            RunLogger.info(context, TAG, "亮屏并上滑解锁成功")
+            return true
+        }
+
+        if (isUnlockKeypadVisible()) {
+            if (step.unlockSecret.isNotBlank()) {
+                RunLogger.info(context, TAG, "上滑后已出现密码键盘，继续输入")
+                val entered = enterByKeypad(context, step.unlockSecret)
                 if (!entered) return false
                 delay(600)
-                val unlocked = waitUntilUnlocked(context, maxWaitMs = 4_000L)
-                if (!unlocked) {
-                    RunLogger.error(context, TAG, "密码/手势输入后仍停留在锁屏")
-                }
-                unlocked
+                return waitUntilUnlocked(context, maxWaitMs = 4_000L)
             }
+            RunLogger.error(
+                context,
+                TAG,
+                "检测到密码输入界面。若手机有密码锁，请把解锁方式改为「数字密码」并填写密码"
+            )
+            return false
         }
+
+        RunLogger.error(
+            context,
+            TAG,
+            "仍停留在锁屏（无障碍上滑未生效）。请把亮屏等待调到 3500ms；夜间失败多为唤醒后手势派发过早"
+        )
+        Log.e(TAG, "仍停留在锁屏")
+        return false
     }
 
     /**
      * 荣耀/华为等「上滑解锁」锁屏：系统解锁 + 多种上滑轨迹 + 校验是否已离开锁屏
      */
     private suspend fun dismissSwipeLock(context: Context): Boolean {
-        if (!KeyguardHelper.isLockScreenBlocking(context)) {
+        if (KeyguardHelper.isLikelyUnlocked(context)) {
             RunLogger.info(context, TAG, "无需上滑，已不在锁屏")
+            return true
+        }
+        if (isUnlockKeypadVisible()) {
+            RunLogger.info(context, TAG, "已处于密码输入界面")
             return true
         }
 
@@ -109,49 +172,134 @@ object UnlockHelper {
             return false
         }
 
+        RunLogger.info(context, TAG, "锁屏检测: ${KeyguardHelper.lockStateDebug(context)}")
+
         val metrics = service.resources.displayMetrics
-        val w = metrics.widthPixels.toFloat()
-        val h = metrics.heightPixels.toFloat()
-        val cx = w / 2f
+        val w = metrics.widthPixels
+        val h = metrics.heightPixels
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        val cx = wf / 2f
+
+        if (KeyguardHelper.isFaceUnlockPromptShowing(context)) {
+            doubleTapCenter(context)
+            delay(500)
+        }
+
+        collapseLockScreenNotificationsIfNeeded(context, wf, hf)
 
         val swipeProfiles = listOf(
-            SwipeProfile("底部上滑", cx to h * 0.92f, cx to h * 0.22f, 480L),
-            SwipeProfile("长距离上滑", cx to h * 0.88f, cx to h * 0.15f, 550L),
-            SwipeProfile("避开通知区", cx to h * 0.90f, cx to h * 0.28f, 420L),
-            SwipeProfile("偏左上滑", w * 0.42f to h * 0.91f, w * 0.42f to h * 0.24f, 450L),
+            SwipeProfile("右下边缘上滑", wf * 0.93f to hf - 8f, wf * 0.93f to hf * 0.16f, 720L),
+            SwipeProfile("左下边缘上滑", wf * 0.07f to hf - 8f, wf * 0.07f to hf * 0.16f, 720L),
+            SwipeProfile("底部边缘上滑", cx to hf - 8f, cx to hf * 0.16f, 720L, useEdgePath = true),
+            SwipeProfile("底部上滑", cx to hf * 0.94f, cx to hf * 0.18f, 600L),
+            SwipeProfile("长距离上滑", cx to hf * 0.90f, cx to hf * 0.12f, 680L),
+            SwipeProfile("底部慢滑", cx to hf * 0.97f, cx to hf * 0.30f, 850L),
         )
 
         repeat(ExecutionConfig.UNLOCK_SWIPE_MAX_ATTEMPTS) { attempt ->
+            WakeHelper.wakeScreen(context)
+            delay(300)
+
             val profile = swipeProfiles[attempt % swipeProfiles.size]
             RunLogger.info(context, TAG, "上滑解锁 尝试 ${attempt + 1}: ${profile.name}")
-            GestureHelper.drawPathAndWait(
-                listOf(profile.start, profile.end),
-                profile.durationMs
-            )
+            val drawn = if (profile.useEdgePath) {
+                GestureHelper.swipeUpFromBottom(cx, hf, profile.durationMs)
+            } else {
+                GestureHelper.drawPathAndWait(
+                    listOf(profile.start, profile.end),
+                    profile.durationMs
+                )
+            }
+            if (!drawn) {
+                RunLogger.warn(context, TAG, "无障碍手势未派发或被系统取消（非手指触摸）")
+                tryShellSwipeUp(w, h)
+            }
             delay(ExecutionConfig.UNLOCK_SWIPE_SETTLE_MS)
-            if (!KeyguardHelper.isLockScreenBlocking(context)) {
+            if (KeyguardHelper.isLikelyUnlocked(context)) {
                 RunLogger.info(context, TAG, "上滑解锁成功 (${profile.name})")
+                return true
+            }
+            if (isUnlockKeypadVisible()) {
+                RunLogger.info(context, TAG, "上滑后进入密码界面 (${profile.name})")
                 return true
             }
         }
 
-        return !KeyguardHelper.isLockScreenBlocking(context)
+        if (tryShellSwipeUp(w, h)) {
+            delay(ExecutionConfig.UNLOCK_SWIPE_SETTLE_MS)
+            if (KeyguardHelper.isLikelyUnlocked(context)) {
+                RunLogger.info(context, TAG, "root 命令上滑解锁成功")
+                return true
+            }
+        }
+
+        return KeyguardHelper.isLikelyUnlocked(context) || isUnlockKeypadVisible()
+    }
+
+    /**
+     * 兜底：锁屏通知展开时，上滑容易打在通知卡片上。
+     * 尽力收起，失败也不影响后续上滑尝试。
+     */
+    private suspend fun collapseLockScreenNotificationsIfNeeded(
+        context: Context,
+        wf: Float,
+        hf: Float
+    ) {
+        if (!KeyguardHelper.areLockScreenNotificationsExpanded()) return
+
+        val count = KeyguardHelper.countLockScreenNotifications()
+        RunLogger.info(context, TAG, "锁屏通知已展开（约 $count 条），尝试收起")
+
+        SystemActionHelper.back()
+        delay(ExecutionConfig.UNLOCK_NOTIFICATION_COLLAPSE_MS)
+        if (!KeyguardHelper.areLockScreenNotificationsExpanded()) {
+            RunLogger.info(context, TAG, "返回键已收起锁屏通知")
+            return
+        }
+
+        GestureHelper.click(wf * 0.5f, hf * 0.24f)
+        delay(ExecutionConfig.UNLOCK_NOTIFICATION_COLLAPSE_MS)
+        if (!KeyguardHelper.areLockScreenNotificationsExpanded()) {
+            RunLogger.info(context, TAG, "点击时钟区域已收起锁屏通知")
+            return
+        }
+
+        GestureHelper.drawPathAndWait(
+            listOf(wf * 0.5f to hf * 0.18f, wf * 0.5f to hf * 0.48f),
+            400L
+        )
+        delay(ExecutionConfig.UNLOCK_NOTIFICATION_COLLAPSE_MS)
+        if (!KeyguardHelper.areLockScreenNotificationsExpanded()) {
+            RunLogger.info(context, TAG, "下滑已收起锁屏通知")
+        } else {
+            RunLogger.info(context, TAG, "通知仍展开，继续从屏幕边缘上滑")
+        }
+    }
+
+    private fun tryShellSwipeUp(screenWidth: Int, screenHeight: Int): Boolean {
+        if (!ShellHelper.canUseRoot()) return false
+        val x = screenWidth / 2
+        val y1 = screenHeight - 60
+        val y2 = (screenHeight * 0.18).toInt()
+        return ShellHelper.runSu("input swipe $x $y1 $x $y2 700")
     }
 
     private suspend fun waitUntilUnlocked(context: Context, maxWaitMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + maxWaitMs
         while (System.currentTimeMillis() < deadline) {
-            if (!KeyguardHelper.isLockScreenBlocking(context)) return true
+            if (KeyguardHelper.isLikelyUnlocked(context)) return true
             delay(350)
         }
-        return !KeyguardHelper.isLockScreenBlocking(context)
+        return KeyguardHelper.isLikelyUnlocked(context)
     }
 
     private data class SwipeProfile(
         val name: String,
         val start: Pair<Float, Float>,
         val end: Pair<Float, Float>,
-        val durationMs: Long
+        val durationMs: Long,
+        val useEdgePath: Boolean = false,
     )
 
     /**
@@ -221,17 +369,30 @@ object UnlockHelper {
         GestureHelper.click(cx, y)
     }
 
+    fun isUnlockKeypadVisible(): Boolean {
+        val service = AutoAccessibilityService.instance ?: return false
+        val root = service.rootInActiveWindow ?: return false
+        if (KeyguardHelper.isSwipeLockScreenShowing(service)) return false
+        if (findFirstEditable(root) != null) return true
+        return countClickableDigitKeys(root) >= 6
+    }
+
+    private fun countClickableDigitKeys(root: AccessibilityNodeInfo): Int {
+        var count = 0
+        traverse(root) { node ->
+            if (!node.isClickable && !node.isFocusable) return@traverse
+            val text = node.text?.toString()?.trim().orEmpty()
+            if (text.length == 1 && text[0] in '0'..'9') {
+                count++
+            }
+        }
+        return count
+    }
+
     private fun countVisibleDigits(root: AccessibilityNodeInfo): Int =
         ('0'..'9').count { digit ->
             root.findAccessibilityNodeInfosByText(digit.toString()).isNotEmpty()
         }
-
-    private fun isUnlockKeypadVisible(): Boolean {
-        val service = AutoAccessibilityService.instance ?: return false
-        val root = service.rootInActiveWindow ?: return false
-        if (findFirstEditable(root) != null) return true
-        return countVisibleDigits(root) >= 4
-    }
 
     private fun clickByLabel(label: String): Boolean {
         val service = AutoAccessibilityService.instance ?: return false

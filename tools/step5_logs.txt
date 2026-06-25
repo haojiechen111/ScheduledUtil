@@ -1,0 +1,107 @@
+INFO TaskExecutionService 鍓嶅彴鏈嶅姟寮�濮嬫墽琛岋紙杩滅▼瑙﹀彂锛�
+INFO TaskExecutionService 鍔犺浇 14 涓�鎵ц�屾�ラ��
+INFO ActionExecutor 鏃犻殰纰嶆湇鍔″凡杩炴帴
+INFO ActionExecutor 寮�濮嬫墽琛� 14 涓�姝ラ��
+INFO ActionExecutor 姝ラ�� 1/14: 浠呬寒灞� 路 鍚庣瓑寰� 1500ms
+INFO UnlockHelper 閿佸睆鐣岄潰宸插氨缁�锛屽紑濮嬩笂婊�
+INFO UnlockHelper 閿佸睆妫�娴�: keyguardLocked=true deviceLocked=false swipeUi=true
+INFO UnlockHelper 閿佸睆閫氱煡宸插睍寮�锛堢害 4 鏉★級锛屽皾璇曟敹璧�
+INFO UnlockHelper 涓嬫粦宸叉敹璧烽攣灞忛�氱煡
+INFO UnlockHelper 涓婃粦瑙ｉ攣 灏濊瘯 1: 鍙充笅杈圭紭涓婃粦
+INFO UnlockHelper 涓婃粦瑙ｉ攣鎴愬姛 (鍙充笅杈圭紭涓婃粦)
+INFO UnlockHelper 浜�灞忓苟涓婃粦瑙ｉ攣鎴愬姛
+INFO ActionExecutor 瑙ｉ攣姝ラ�ゅ畬鎴�
+INFO ActionExecutor 姝ラ�� 2/14: 鍚�鍔� com.ss.android.lark 路 鍚庣瓑寰� 15000ms
+INFO ActionExecutor 姝ラ�� 3/14: 鎵嬪娍 路 鐐瑰嚮 (461, 2300) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (461, 2300)
+INFO ActionExecutor 姝ラ�� 4/14: 鎵嬪娍 路 鐐瑰嚮 (130, 1637) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (130, 1637)
+INFO ActionExecutor 姝ラ�� 5/14: 鎵嬪娍 路 鐐瑰嚮 (549, 1293) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (549, 1293)
+INFO ActionExecutor 姝ラ�� 6/14: 鎴�鍥� 路 鎴�鍥� 路 鍚庣瓑寰� 3000ms
+INFO ScreenshotHelper 姝ラ�ゆ埅鍥� 宸蹭繚瀛�: Pictures/ScheduledUtil/Steps/20260624_102045_1002_鎴�鍥�.jpg
+INFO ActionExecutor 姝ラ�� 7/14: 鎵嬪娍 路 鐐瑰嚮 (996, 146) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (996, 146)
+INFO ActionExecutor 姝ラ�� 8/14: 鎵嬪娍 路 鐐瑰嚮 (87, 2314) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (87, 2314)
+INFO ActionExecutor 姝ラ�� 9/14: 鎵嬪娍 路 鐐瑰嚮 (286, 373) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (286, 373)
+INFO ActionExecutor 姝ラ�� 10/14: 鎵嬪娍 路 鐐瑰嚮 (521, 2305) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (521, 2305)
+INFO ActionExecutor 姝ラ�� 11/14: 鎵嬪娍 路 鐐瑰嚮 (372, 1904) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (372, 1904)
+INFO ActionExecutor 姝ラ�� 12/14: 鎵嬪娍 路 鐐瑰嚮 (955, 2341) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (955, 2341)
+INFO ActionExecutor 姝ラ�� 13/14: 杩斿洖 路 鍚庣瓑寰� 500ms
+INFO ActionExecutor 姝ラ�� 14/14: 鍥炲埌妗岄潰 路 鍚庣瓑寰� 500ms
+INFO ActionExecutor 鍏ㄩ儴姝ラ�ゆ墽琛岀粨鏉�
+INFO TaskExecutionService 浠诲姟鎵ц�屽畬鎴�
+INFO TaskScheduler 宸插彇娑堥椆閽熶换鍔�
+INFO TaskScheduler 浠诲姟鏈�鍚�鐢ㄥ畾鏃讹紝宸茶烦杩囬椆閽熸敞鍐�
+INFO TaskExecutionService 鍓嶅彴鏈嶅姟寮�濮嬫墽琛岋紙杩滅▼瑙﹀彂锛�
+INFO TaskExecutionService 鍔犺浇 14 涓�鎵ц�屾�ラ��
+INFO ActionExecutor 鏃犻殰纰嶆湇鍔″凡杩炴帴
+INFO ActionExecutor 寮�濮嬫墽琛� 14 涓�姝ラ��
+INFO ActionExecutor 姝ラ�� 1/14: 浠呬寒灞� 路 鍚庣瓑寰� 1500ms
+INFO UnlockHelper 鏃犻渶涓婃粦锛屽凡涓嶅湪閿佸睆
+INFO UnlockHelper 浜�灞忓苟涓婃粦瑙ｉ攣鎴愬姛
+INFO ActionExecutor 瑙ｉ攣姝ラ�ゅ畬鎴�
+INFO ActionExecutor 姝ラ�� 2/14: 鍚�鍔� com.ss.android.lark 路 鍚庣瓑寰� 15000ms
+INFO ActionExecutor 姝ラ�� 3/14: 鎵嬪娍 路 鐐瑰嚮 (461, 2300) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (461, 2300)
+INFO ActionExecutor 姝ラ�� 4/14: 鎵嬪娍 路 鐐瑰嚮 (130, 1637) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (130, 1637)
+INFO ActionExecutor 姝ラ�� 5/14: 鎵嬪娍 路 鐐瑰嚮 (549, 1293) 路 楠岃瘉娑堝け銆屼笅鐝�鎵撳崱銆� 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ClickVerifier 鐩�鏍囧凡鍑虹幇: 銆屼笅鐝�鎵撳崱銆�
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (549, 1293)
+INFO ClickVerifier 鐐瑰嚮宸茬敓鏁�: 銆屼笅鐝�鎵撳崱銆嶅凡娑堝け
+INFO ActionExecutor 姝ラ�� 6/14: 鎴�鍥� 路 鎴�鍥� 路 鍚庣瓑寰� 3000ms
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+INFO ScreenshotHelper 鎴�灞忛噸璇� 2/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+INFO ScreenshotHelper 鎴�灞忛噸璇� 3/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+ERROR ScreenshotHelper 鎴�灞忓湪 3 娆″皾璇曞悗浠嶅け璐�
+WARN ActionExecutor 鎴�鍥炬�ラ�ゆ湭鎴愬姛: 鎴�鍥�
+WARN ActionExecutor 姝ラ�� 6/14 閲嶈瘯 2/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+INFO ScreenshotHelper 鎴�灞忛噸璇� 2/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+INFO ScreenshotHelper 鎴�灞忛噸璇� 3/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+ERROR ScreenshotHelper 鎴�灞忓湪 3 娆″皾璇曞悗浠嶅け璐�
+WARN ActionExecutor 鎴�鍥炬�ラ�ゆ湭鎴愬姛: 鎴�鍥�
+WARN ActionExecutor 姝ラ�� 6/14 閲嶈瘯 3/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+INFO ScreenshotHelper 鎴�灞忛噸璇� 2/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+INFO ScreenshotHelper 鎴�灞忛噸璇� 3/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+ERROR ScreenshotHelper 鎴�灞忓湪 3 娆″皾璇曞悗浠嶅け璐�
+WARN ActionExecutor 鎴�鍥炬�ラ�ゆ湭鎴愬姛: 鎴�鍥�
+ERROR ActionExecutor 姝ラ�� 6/14 鍦� 3 娆″皾璇曞悗浠嶅け璐�
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+INFO ScreenshotHelper 鎴�灞忛噸璇� 2/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+INFO ScreenshotHelper 鎴�灞忛噸璇� 3/3
+WARN ScreenshotHelper 鏈�鎺堟潈灞忓箷褰曞埗锛岃�峰埌璁剧疆椤电偣銆屾巿鏉冩埅鍥俱��
+ERROR ScreenshotHelper 鎴�灞忓湪 3 娆″皾璇曞悗浠嶅け璐�
+WARN ActionExecutor 姝ラ�� 6/14 鏈�鎴愬姛锛岀户缁�鍚庣画姝ラ��
+INFO ActionExecutor 姝ラ�� 7/14: 鎵嬪娍 路 鐐瑰嚮 (996, 146) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (996, 146)
+INFO ActionExecutor 姝ラ�� 8/14: 鎵嬪娍 路 鐐瑰嚮 (87, 2314) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (87, 2314)
+INFO ActionExecutor 姝ラ�� 9/14: 鎵嬪娍 路 鐐瑰嚮 (286, 373) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (286, 373)
+INFO ActionExecutor 姝ラ�� 10/14: 鎵嬪娍 路 鐐瑰嚮 (521, 2305) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (521, 2305)
+INFO ActionExecutor 姝ラ�� 11/14: 鎵嬪娍 路 鐐瑰嚮 (372, 1904) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (372, 1904)
+INFO ActionExecutor 姝ラ�� 12/14: 鎵嬪娍 路 鐐瑰嚮 (955, 2341) 路 100ms 路 鍚庣瓑寰� 3000ms
+INFO ActionExecutor 鎵嬪娍鐐瑰嚮 (955, 2341)
+INFO ActionExecutor 姝ラ�� 13/14: 杩斿洖 路 鍚庣瓑寰� 500ms
+INFO ActionExecutor 姝ラ�� 14/14: 鍥炲埌妗岄潰 路 鍚庣瓑寰� 500ms
+WARN ActionExecutor 閮ㄥ垎姝ラ�ゆ湭鎴愬姛
+WARN TaskExecutionService 閮ㄥ垎姝ラ�ゅけ璐ユ垨宸蹭腑姝�
+INFO TaskScheduler 宸插彇娑堥椆閽熶换鍔�
+INFO TaskScheduler 浠诲姟鏈�鍚�鐢ㄥ畾鏃讹紝宸茶烦杩囬椆閽熸敞鍐�
