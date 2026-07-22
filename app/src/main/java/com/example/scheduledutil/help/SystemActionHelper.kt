@@ -61,4 +61,18 @@ object SystemActionHelper {
             AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
         )
     }
+
+    /**
+     * 打开控制中心 / 快捷设置
+     */
+    fun quickSettings() {
+
+        val service =
+            AutoAccessibilityService.instance
+                ?: return
+
+        service.performGlobalAction(
+            AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
+        )
+    }
 }

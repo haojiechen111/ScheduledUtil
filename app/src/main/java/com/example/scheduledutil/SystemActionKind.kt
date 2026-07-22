@@ -6,13 +6,15 @@ enum class SystemActionKind {
     HOME,
     BACK,
     RECENTS,
-    NOTIFICATIONS;
+    NOTIFICATIONS,
+    QUICK_SETTINGS;
 
     fun displayName(): String = when (this) {
         HOME -> "回到桌面"
         BACK -> "返回"
         RECENTS -> "最近任务"
         NOTIFICATIONS -> "下拉通知栏"
+        QUICK_SETTINGS -> "打开控制中心"
     }
 
     fun run() {
@@ -21,6 +23,7 @@ enum class SystemActionKind {
             BACK -> SystemActionHelper.back()
             RECENTS -> SystemActionHelper.recents()
             NOTIFICATIONS -> SystemActionHelper.notifications()
+            QUICK_SETTINGS -> SystemActionHelper.quickSettings()
         }
     }
 
