@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -66,17 +67,27 @@ class TaskExecutionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // 关键：通过 startForegroundService() 拉起后，必须在 5 秒内调用
+        // startForeground()，否则系统抛 RemoteServiceException 崩溃。
+        // 因此无论 requestCode 是否合法，都先进前台再决定是否停止。
+        startForegroundCompat(buildNotification("正在准备任务…"))
+
         val requestCode = intent?.getIntExtra(EXTRA_REQUEST_CODE, -1) ?: -1
         val source = intent?.getStringExtra(EXTRA_SOURCE) ?: SOURCE_SCHEDULED
         if (requestCode < 0) {
             running.set(false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
             stopSelf()
             return START_NOT_STICKY
         }
 
         val isRemote = source == SOURCE_REMOTE
-        val notification = buildNotification("正在执行任务 #$requestCode…")
-        startForeground(NOTIFICATION_ID, notification)
+        startForegroundCompat(buildNotification("正在执行任务 #$requestCode…"))
 
         WakeHelper.wakeScreen(applicationContext)
         val sourceLabel = if (isRemote) "远程触发" else "定时闹钟"
@@ -148,6 +159,20 @@ class TaskExecutionService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun startForegroundCompat(notification: Notification) {
+        // Android 14 (API 34) 起，dataSync 类型前台服务必须在 startForeground
+        // 时显式传入 FOREGROUND_SERVICE_TYPE，否则会抛异常。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
 
     private fun notifyDone(text: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

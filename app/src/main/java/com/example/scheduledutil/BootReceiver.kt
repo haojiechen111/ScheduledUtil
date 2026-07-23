@@ -62,21 +62,15 @@ class BootReceiver : BroadcastReceiver() {
 
 
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        // LOCKED_BOOT_COMPLETED 阶段设备尚未解锁（Direct Boot），此时
+        // 后台启动前台服务在 Android 12+ 会抛 ForegroundServiceStartNotAllowedException，
+        // 因此仅在 BOOT_COMPLETED（用户已解锁）时启动常驻前台服务。
 
-            try {
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
 
-                context.startForegroundService(Intent(context, KeepAliveService::class.java))
-
-            } catch (e: Exception) {
-
-                Log.w("BootReceiver", "开机启动 KeepAliveService 失败（Android 12+ 可能需先打开 App）", e)
-
-            }
+            KeepAliveService.restartPolling(context)
 
         }
-
-        KeepAliveService.restartPolling(context)
 
     }
 

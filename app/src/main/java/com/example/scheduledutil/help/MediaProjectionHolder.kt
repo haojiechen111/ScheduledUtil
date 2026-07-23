@@ -80,6 +80,15 @@ object MediaProjectionHolder {
     fun tryRestoreSession(context: Context) {
         if (isReady()) return
         if (!MediaProjectionStore.hasSaved(context)) return
+        // Android 14 (API 34)+ 起，系统禁止复用旧的 MediaProjection token，
+        // getMediaProjection(旧token) 会抛 SecurityException，且以 mediaProjection
+        // 类型启动前台服务时若无有效投影也会失败，进而触发 RemoteServiceException 崩溃。
+        // 因此高版本上不做自动恢复，改为等待用户重新授权。
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            MediaProjectionStore.clear(context)
+            RunLogger.warn(context, TAG, "系统限制：截图授权无法自动恢复，请重新授权一次")
+            return
+        }
         MediaProjectionService.startRestore(context)
     }
 

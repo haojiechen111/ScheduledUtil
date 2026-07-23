@@ -34,10 +34,16 @@ class MediaProjectionService : Service() {
 
     @SuppressLint("ForegroundServiceType")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // 关键：无论何种启动路径，只要是通过 startForegroundService 拉起，
+        // 都必须在 5 秒内调用 startForeground()，否则系统会抛
+        // RemoteServiceException 崩溃。因此在分发 action 之前先兜底进前台。
+        startForegroundIfNeeded()
         return when (intent?.action) {
             ACTION_PREPARE -> prepareForeground()
             ACTION_RESTORE -> restoreFromStore()
             else -> {
+                // 未知 action 或系统以 null intent 重启（START_STICKY 场景）：
+                // 此时已进入前台，安全地停止服务，避免残留。
                 stopSelf()
                 START_NOT_STICKY
             }
@@ -82,18 +88,42 @@ class MediaProjectionService : Service() {
         if (isForegroundActive) return
         ensureChannel()
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
+        try {
+            when {
+                // Android 14 (API 34)+：mediaProjection 类型必须显式声明
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                    )
+                }
+                // Android 10 (Q)+：带类型的重载
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                    )
+                }
+                // Android 8.0 (O) ~ 9：普通前台服务。O 起 startForegroundService
+                // 要求 5 秒内 startForeground，这里必须调用，否则会崩溃。
+                else -> {
+                    startForeground(NOTIFICATION_ID, notification)
+                }
+            }
+            isForegroundActive = true
+        } catch (e: Exception) {
+            // startForeground 失败（如 API 34+ 缺少有效投影 token 引发的
+            // SecurityException）时，绝不能让异常冒泡，否则等同于未进前台，
+            // 系统仍会抛 RemoteServiceException。这里优雅停止服务。
+            RunLogger.error(applicationContext, TAG, "startForeground 失败: ${e.message}", throwable = e)
+            isForegroundActive = false
+            try {
+                stopSelf()
+            } catch (_: Exception) {
             }
         }
-        isForegroundActive = true
     }
 
     override fun onDestroy() {

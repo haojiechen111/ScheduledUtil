@@ -16,6 +16,8 @@ import android.content.Context
 
 import android.content.Intent
 
+import android.content.pm.ServiceInfo
+
 import android.os.Build
 
 import android.os.IBinder
@@ -250,7 +252,17 @@ class KeepAliveService : Service() {
 
 
 
-        startForeground(1, notification)
+        // Android 14 (API 34) 起 dataSync 前台服务需显式声明类型
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+
+            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+
+        } else {
+
+            startForeground(1, notification)
+
+        }
 
     }
 
