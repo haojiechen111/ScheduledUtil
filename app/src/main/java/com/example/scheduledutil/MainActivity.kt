@@ -289,7 +289,7 @@ fun TaskScheduleScreen(
     var oemKeepAliveAcknowledged by remember {
         mutableStateOf(OemKeepAliveStore.isAcknowledged(context))
     }
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerState = rememberPagerState(pageCount = { 4 })
 
     fun permissionsReady(): Boolean =
         accessibilityConnected &&
@@ -873,16 +873,21 @@ fun TaskScheduleScreen(
                 Tab(
                     selected = pagerState.currentPage == 0,
                     onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
-                    text = { Text("首页") }
+                    text = { Text("任务") }
                 )
                 Tab(
                     selected = pagerState.currentPage == 1,
                     onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                    text = { Text("任务") }
+                    text = { Text("远程") }
                 )
                 Tab(
                     selected = pagerState.currentPage == 2,
                     onClick = { scope.launch { pagerState.animateScrollToPage(2) } },
+                    text = { Text("日志") }
+                )
+                Tab(
+                    selected = pagerState.currentPage == 3,
+                    onClick = { scope.launch { pagerState.animateScrollToPage(3) } },
                     text = { Text("设置") }
                 )
             }
@@ -919,39 +924,27 @@ fun TaskScheduleScreen(
                             )
                         }
 
-                        CompactStatusCard(
-                            accessibilityStatus = accessibilityStatus,
-                            exactAlarmEnabled = exactAlarmEnabled,
-                            taskCount = tasks.size,
-                            onRefresh = { refreshStatus() }
-                        )
-
-                        RemoteControlPanel(
-                            tasks = tasks,
-                            scope = scope,
-                            onRemoteActivity = { remoteLogRefreshKey++ }
-                        )
-
-                        RemoteExecutionLogPanel(refreshKey = remoteLogRefreshKey)
-
-                        ImmediateExecutePanel(
-                            tasks = tasks,
-                            onRunTask = { runTaskNow(it) }
-                        )
-
-                        ExecutionLogPanel(refreshKey = logRefreshKey)
-                    }
-
-                    1 -> {
                         SectionHeader(
                             title = "任务管理",
                             subtitle = "任务可有定时，也可仅立即执行 / 远程触发"
                         )
 
+                        Button(
+                            onClick = { addNewTaskAndEdit() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                Icons.Outlined.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text("新增任务", modifier = Modifier.padding(start = 4.dp))
+                        }
+
                         if (tasks.isEmpty()) {
                             Card {
                                 Text(
-                                    "暂无任务，在下方添加后点保存。",
+                                    "暂无任务，点上方「新增任务」创建。",
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(12.dp)
                                 )
@@ -970,183 +963,46 @@ fun TaskScheduleScreen(
                             )
                         }
 
-                        HorizontalDivider()
-                        SectionHeader(
-                            title = if (editingRequestCode != null) "编辑任务" else "添加任务",
-                            subtitle = if (editingRequestCode != null) {
-                                "配置定时与执行步骤后点保存"
-                            } else {
-                                "填写信息后添加到列表"
-                            }
-                        )
-
-                        val editingCode = editingRequestCode
-                        if (editingCode != null) {
-                            TaskNumberBadge(
-                                requestCode = editingCode,
-                                large = true,
-                                subtitle = tasks.find { it.requestCode == editingCode }?.displayTitle(),
-                                label = "当前任务编号（不可修改）"
-                            )
-                        } else {
-                            val nextCode = previewNextTaskCode(tasks)
-                            TaskNumberBadge(
-                                requestCode = nextCode,
-                                large = true,
-                                subtitle = "添加到列表后固定为此编号；iPhone 远程打卡填 task=$nextCode",
-                                label = "新任务将分配编号"
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = label,
-                            onValueChange = { label = it },
-                            label = { Text("备注（可选）") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = scheduleEnabled,
-                                onCheckedChange = { scheduleEnabled = it }
-                            )
-                            Text("启用定时闹钟（关闭则仅立即执行 / 远程触发）")
-                        }
-
-                        if (scheduleEnabled) {
-                            TimeRangeFields(
-                                startHour = startHour,
-                                startMinute = startMinute,
-                                endHour = endHour,
-                                endMinute = endMinute,
-                                onStartHourChange = { startHour = it },
-                                onStartMinuteChange = { startMinute = it },
-                                onEndHourChange = { endHour = it },
-                                onEndMinuteChange = { endMinute = it }
-                            )
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = weekdayOnly, onCheckedChange = { weekdayOnly = it })
-                                Text("仅工作日执行")
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = skipHolidays, onCheckedChange = { skipHolidays = it })
-                                Text("跳过法定节假日（含调休长假）")
-                            }
-                        }
-
-                        if (editingRequestCode == null) {
+                        if (tasks.isNotEmpty()) {
                             Button(
                                 onClick = {
-                                    val (sh, sm, eh, em) = if (scheduleEnabled) {
-                                        val parsed = parseTimeRange(
-                                            startHour, startMinute, endHour, endMinute
-                                        )
-                                        if (parsed == null) {
-                                            Toast.makeText(
-                                                context,
-                                                "时间格式无效，请检查 0-23 时、0-59 分",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                            return@Button
-                                        }
-                                        if (parsed[0] * 60 + parsed[1] > parsed[2] * 60 + parsed[3]) {
-                                            Toast.makeText(
-                                                context,
-                                                "开始时间不能晚于结束时间",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                            return@Button
-                                        }
-                                        parsed
-                                    } else {
-                                        listOf(8, 0, 8, 0)
-                                    }
-                                    val newCode = TaskStore.nextRequestCode(tasks)
-                                    tasks.add(
-                                        TaskConfig(
-                                            requestCode = newCode,
-                                            startHour = sh,
-                                            startMinute = sm,
-                                            endHour = eh,
-                                            endMinute = em,
-                                            weekdayOnly = weekdayOnly,
-                                            skipHolidays = skipHolidays,
-                                            scheduleEnabled = scheduleEnabled,
-                                            label = label.trim()
-                                        )
-                                    )
-                                    ActionStepStore.saveForTask(
-                                        context,
-                                        newCode,
-                                        ActionStep.freshDefaultSteps()
-                                    )
-                                    loadTaskToForm(tasks.last())
-                                    Toast.makeText(
-                                        context,
-                                        "已添加 #${newCode}，请配置执行步骤后点保存",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    persistEditingSteps()
+                                    onPersistAndSchedule(tasks.toList())
+                                    logRefreshKey++
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("添加到列表")
+                                Text("保存并应用")
                             }
-                        } else {
-                            val code = editingRequestCode!!
-                            HorizontalDivider()
-                            SectionHeader(
-                                title = "执行步骤",
-                                subtitle = "${taskLabelForCode(tasks, code)} · 步骤仅属于当前任务"
-                            )
-                            ExecutionStepsEditor(
-                                steps = executionSteps,
-                                onTestStepFrom = { index ->
-                                    persistEditingSteps()
-                                    val steps = ActionStepStore.loadForTask(context, code)
-                                    FeishuTask.start(context, steps, index)
-                                    Toast.makeText(
-                                        context,
-                                        "从 #${code} 步骤 ${index + 1} 开始",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                onRecordGesture = { stepId -> startGestureRecord(stepId) },
-                                onRecordFreeGesture = { startFreeGestureRecord() }
-                            )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = { saveEditingTaskAndExit() },
-                                    modifier = Modifier.weight(1f),
-                                    enabled = executionSteps.isNotEmpty()
-                                ) {
-                                    Text("保存")
-                                }
-                                TextButton(onClick = { clearTaskForm() }) {
-                                    Text("取消")
-                                }
-                            }
-                        }
-
-                        Button(
-                            onClick = {
-                                persistEditingSteps()
-                                onPersistAndSchedule(tasks.toList())
-                                logRefreshKey++
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = tasks.isNotEmpty()
-                        ) {
-                            Text("保存并应用")
                         }
                     }
 
+                    1 -> {
+                        SectionHeader(
+                            title = "远程控制",
+                            subtitle = "远程打卡触发与远程执行记录"
+                        )
+                        RemoteControlPanel(
+                            tasks = tasks,
+                            scope = scope,
+                            onRemoteActivity = { remoteLogRefreshKey++ }
+                        )
+                        RemoteExecutionLogPanel(refreshKey = remoteLogRefreshKey)
+                    }
+
                     2 -> {
+                        SectionHeader(
+                            title = "执行日志",
+                            subtitle = "任务立即执行 / 定时执行的运行记录"
+                        )
+                        ImmediateExecutePanel(
+                            tasks = tasks,
+                            onRunTask = { runTaskNow(it) }
+                        )
+                        ExecutionLogPanel(refreshKey = logRefreshKey)
+                    }
+
+                    3 -> {
                         Text("系统设置", style = MaterialTheme.typography.headlineSmall)
                         Text(
                             "建议保持通知栏常驻。华为/荣耀请先完成权限向导。",
@@ -1326,33 +1182,6 @@ fun TaskScheduleScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactStatusCard(
-    accessibilityStatus: String,
-    exactAlarmEnabled: Boolean,
-    taskCount: Int,
-    onRefresh: () -> Unit
-) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text("运行状态", style = MaterialTheme.typography.titleMedium)
-            StatusRow("无障碍", accessibilityStatus)
-            StatusRow("精确闹钟", if (exactAlarmEnabled) "已开启" else "未开启")
-            StatusRow("定时任务", "${taskCount} 个")
-            TextButton(onClick = onRefresh) {
-                Text("刷新")
             }
         }
     }
