@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Button
@@ -74,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.scheduledutil.ui.TaskEditorDialog
 import com.example.scheduledutil.ui.TaskNumberBadge
 import com.example.scheduledutil.ui.components.InfoChip
 import com.example.scheduledutil.ui.components.SectionHeader
@@ -261,9 +263,10 @@ fun TaskScheduleScreen(
     var skipHolidays by remember { mutableStateOf(true) }
     var scheduleEnabled by remember { mutableStateOf(true) }
     var editingRequestCode by remember { mutableStateOf<Int?>(null) }
+    var showEditorDialog by remember { mutableStateOf(false) }
+    var appSettings by remember { mutableStateOf(AppSettingsStore.load(context)) }
     var logRefreshKey by remember { mutableStateOf(0) }
     var remoteLogRefreshKey by remember { mutableStateOf(0) }
-    var appSettings by remember { mutableStateOf(AppSettingsStore.load(context)) }
     var taskPendingDelete by remember { mutableStateOf<TaskConfig?>(null) }
     var pendingGestureStepId by remember { mutableStateOf<String?>(null) }
     var screenshotAuthReady by remember { mutableStateOf(ScreenshotAuthHelper.isReady(context)) }
@@ -492,7 +495,7 @@ fun TaskScheduleScreen(
         }
 
         loadTaskToForm(task)
-        scope.launch { pagerState.animateScrollToPage(1) }
+        showEditorDialog = true
 
         val result = GestureRecordResultStore.consume()
         if (result != null) {
@@ -578,6 +581,7 @@ fun TaskScheduleScreen(
     fun clearTaskForm() {
         persistEditingSteps()
         editingRequestCode = null
+        showEditorDialog = false
         executionSteps.clear()
         label = ""
         startHour = "8"
@@ -591,7 +595,7 @@ fun TaskScheduleScreen(
 
     fun openTaskEditor(task: TaskConfig) {
         loadTaskToForm(task)
-        scope.launch { pagerState.animateScrollToPage(1) }
+        showEditorDialog = true
     }
 
     fun runTaskNow(task: TaskConfig) {
@@ -633,7 +637,7 @@ fun TaskScheduleScreen(
         ActionStepStore.saveForTask(context, newCode, ActionStep.independentCopy(steps))
         TaskStore.save(context, tasks.toList())
         loadTaskToForm(copied)
-        scope.launch { pagerState.animateScrollToPage(1) }
+        showEditorDialog = true
         Toast.makeText(
             context,
             "已复制为 #${newCode}，时间与步骤已带入，修改后点保存",
@@ -684,6 +688,72 @@ fun TaskScheduleScreen(
         clearTaskForm()
         Toast.makeText(context, "已保存 ${savedTask.displayWithCode()}", Toast.LENGTH_SHORT).show()
         return true
+    }
+
+    // 新增任务：用默认值创建后立即进入全屏编辑对话框，
+    // 用户在对话框内配置时间与步骤，无需先在列表页填表。
+    fun addNewTaskAndEdit() {
+        if (editingRequestCode != null) persistEditingSteps()
+        val newCode = TaskStore.nextRequestCode(tasks)
+        val created = TaskConfig(
+            requestCode = newCode,
+            startHour = 8,
+            startMinute = 0,
+            endHour = 9,
+            endMinute = 0,
+            weekdayOnly = true,
+            skipHolidays = true,
+            scheduleEnabled = true,
+            label = ""
+        )
+        tasks.add(created)
+        ActionStepStore.saveForTask(context, newCode, ActionStep.freshDefaultSteps())
+        TaskStore.save(context, tasks.toList())
+        loadTaskToForm(created)
+        showEditorDialog = true
+    }
+
+    if (showEditorDialog) {
+        val editingId = editingRequestCode
+        if (editingId != null) {
+            TaskEditorDialog(
+                isNewTask = false,
+                requestCode = editingId,
+                taskSubtitle = tasks.find { it.requestCode == editingId }?.displayTitle(),
+                label = label,
+                onLabelChange = { label = it },
+                scheduleEnabled = scheduleEnabled,
+                onScheduleEnabledChange = { scheduleEnabled = it },
+                startHour = startHour,
+                startMinute = startMinute,
+                endHour = endHour,
+                endMinute = endMinute,
+                onStartHourChange = { startHour = it },
+                onStartMinuteChange = { startMinute = it },
+                onEndHourChange = { endHour = it },
+                onEndMinuteChange = { endMinute = it },
+                weekdayOnly = weekdayOnly,
+                onWeekdayOnlyChange = { weekdayOnly = it },
+                skipHolidays = skipHolidays,
+                onSkipHolidaysChange = { skipHolidays = it },
+                steps = executionSteps,
+                stepsHeaderSubtitle = "${taskLabelForCode(tasks, editingId)} · 步骤仅属于当前任务",
+                onTestStepFrom = { index ->
+                    persistEditingSteps()
+                    val loaded = ActionStepStore.loadForTask(context, editingId)
+                    FeishuTask.start(context, loaded, index)
+                    Toast.makeText(
+                        context,
+                        "从 #${editingId} 步骤 ${index + 1} 开始",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                onRecordGesture = { stepId -> startGestureRecord(stepId) },
+                canSave = executionSteps.isNotEmpty(),
+                onSave = { saveEditingTaskAndExit() },
+                onDismiss = { clearTaskForm() }
+            )
+        }
     }
 
     taskPendingDelete?.let { task ->

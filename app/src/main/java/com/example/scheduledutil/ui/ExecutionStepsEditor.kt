@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -58,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
@@ -71,6 +73,7 @@ import com.example.scheduledutil.ActionStep
 import com.example.scheduledutil.StepType
 import com.example.scheduledutil.SystemActionKind
 import com.example.scheduledutil.UnlockMode
+import com.example.scheduledutil.help.AppInfoHelper
 import com.example.scheduledutil.help.GesturePathCodec
 import com.example.scheduledutil.ui.components.SectionHeader
 import kotlin.math.roundToInt
@@ -562,18 +565,74 @@ private fun StepEditorCard(
 
             when (step.type) {
                 StepType.LAUNCH_APP -> {
-                    OutlinedTextField(
-                        value = step.packageName,
-                        onValueChange = { onUpdate(step.copy(packageName = it)) },
-                        label = { Text("应用包名") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
+                    val context = LocalContext.current
+                    var showAppPicker by remember { mutableStateOf(false) }
+                    var manualMode by remember { mutableStateOf(false) }
+                    val currentAppLabel = remember(step.packageName) {
+                        if (step.packageName.isBlank()) "" else AppInfoHelper.labelForPackage(context, step.packageName)
+                    }
+
+                    OutlinedButton(
+                        onClick = { showAppPicker = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Outlined.Apps,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (step.packageName.isBlank()) {
+                                "选择应用"
+                            } else {
+                                currentAppLabel.ifBlank { step.packageName }
+                            },
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
+
+                    if (step.packageName.isNotBlank()) {
+                        Text(
+                            text = "包名：${step.packageName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    TextButton(onClick = { manualMode = !manualMode }) {
+                        Text(if (manualMode) "收起手动输入" else "手动输入包名")
+                    }
+
+                    if (manualMode) {
+                        OutlinedTextField(
+                            value = step.packageName,
+                            onValueChange = { onUpdate(step.copy(packageName = it)) },
+                            label = { Text("应用包名") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
+
                     LongField(
                         value = step.delayMs,
-                        label = "启动后等待 (ms)",
+                        label = "启动后等待(ms)",
                         onValueChange = { onUpdate(step.copy(delayMs = it)) }
                     )
+
+                    if (showAppPicker) {
+                        AppPickerDialog(
+                            onSelected = { label, pkg ->
+                                onUpdate(
+                                    step.copy(
+                                        packageName = pkg,
+                                        label = if (step.label.isBlank()) label else step.label
+                                    )
+                                )
+                                showAppPicker = false
+                            },
+                            onDismiss = { showAppPicker = false }
+                        )
+                    }
                 }
 
                 StepType.DELAY -> {
