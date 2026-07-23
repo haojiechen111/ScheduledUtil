@@ -68,6 +68,7 @@ fun TaskEditorDialog(
     stepsHeaderSubtitle: String,
     onTestStepFrom: (Int) -> Unit,
     onRecordGesture: (String) -> Unit,
+    onRecordFreeGesture: () -> Unit,
     canSave: Boolean,
     onSave: () -> Unit,
     onDismiss: () -> Unit
@@ -183,7 +184,8 @@ fun TaskEditorDialog(
                     ExecutionStepsEditor(
                         steps = steps,
                         onTestStepFrom = onTestStepFrom,
-                        onRecordGesture = onRecordGesture
+                        onRecordGesture = onRecordGesture,
+                        onRecordFreeGesture = onRecordFreeGesture
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))

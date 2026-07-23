@@ -58,6 +58,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -154,17 +155,25 @@ class MainActivity : ComponentActivity() {
         setContent {
             ScheduledUtilTheme {
                 var rootScreen by remember { mutableStateOf(AppRootScreen.Home) }
+                // 进入主应用的次数：每次从首页进入都自增，用作 key 强制刷新任务列表，
+                // 避免复用上一次的内存快照导致已保存的修改（如取消定时）被旧数据覆盖。
+                var mainAppEntryKey by remember { mutableStateOf(0) }
 
                 when (rootScreen) {
                     AppRootScreen.Home -> LauncherHomeScreen(
-                        onEnterApp = { rootScreen = AppRootScreen.MainApp },
+                        onEnterApp = {
+                            mainAppEntryKey++
+                            rootScreen = AppRootScreen.MainApp
+                        },
                         onEnterToolbox = { rootScreen = AppRootScreen.Toolbox }
                     )
 
-                    AppRootScreen.MainApp -> TaskScheduleScreen(
-                        initialTasks = savedTasks,
-                        setupRefreshTick = setupRefreshTick.intValue,
-                        onBack = { rootScreen = AppRootScreen.Home },
+                    AppRootScreen.MainApp -> key(mainAppEntryKey) {
+                        // 每次进入都从磁盘读取最新任务，而非复用 onCreate 时的旧快照
+                        TaskScheduleScreen(
+                            initialTasks = TaskStore.load(this@MainActivity),
+                            setupRefreshTick = setupRefreshTick.intValue,
+                            onBack = { rootScreen = AppRootScreen.Home },
                         onPersistAndSchedule = { tasks ->
                         ActionStepStore.ensureAllTasksHaveSteps(this, tasks.map { it.requestCode })
                         TaskStore.save(this, tasks)
@@ -199,7 +208,8 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onSetupFinished = { setupRefreshTick.intValue++ }
-                )
+                        )
+                    }
 
                     AppRootScreen.Toolbox -> ToolboxScreen(
                         onBack = { rootScreen = AppRootScreen.Home }
@@ -549,6 +559,29 @@ fun TaskScheduleScreen(
         (context as? Activity)?.moveTaskToBack(true)
     }
 
+    fun startFreeGestureRecord() {
+        val code = editingRequestCode
+        if (code == null) {
+            Toast.makeText(context, "请先选择要编辑的任务", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!OverlayPermissionHelper.canDrawOverlays(context)) {
+            GestureRecordSessionStore.beginFree(context, code, executionSteps.toList())
+            ActionStepStore.saveForTaskSync(context, code, executionSteps.toList())
+            OverlayPermissionHelper.openSettings(context)
+            Toast.makeText(
+                context,
+                "请开启「显示在其他应用上层」权限后返回",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        val stepsSnapshot = executionSteps.toList()
+        ActionStepStore.saveForTaskSync(context, code, stepsSnapshot)
+        GestureRecordService.startFree(context, code, stepsSnapshot)
+        (context as? Activity)?.moveTaskToBack(true)
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -749,6 +782,7 @@ fun TaskScheduleScreen(
                     ).show()
                 },
                 onRecordGesture = { stepId -> startGestureRecord(stepId) },
+                onRecordFreeGesture = { startFreeGestureRecord() },
                 canSave = executionSteps.isNotEmpty(),
                 onSave = { saveEditingTaskAndExit() },
                 onDismiss = { clearTaskForm() }
@@ -1078,7 +1112,8 @@ fun TaskScheduleScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 },
-                                onRecordGesture = { stepId -> startGestureRecord(stepId) }
+                                onRecordGesture = { stepId -> startGestureRecord(stepId) },
+                                onRecordFreeGesture = { startFreeGestureRecord() }
                             )
 
                             Row(

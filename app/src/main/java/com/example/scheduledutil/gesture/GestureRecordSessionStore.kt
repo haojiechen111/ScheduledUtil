@@ -13,6 +13,7 @@ object GestureRecordSessionStore {
     private const val KEY_STEPS_SNAPSHOT = "steps_snapshot"
     private const val KEY_PENDING_RETURN = "pending_return"
     private const val KEY_RESULT_MESSAGE = "result_message"
+    private const val KEY_FREE_MODE = "free_mode"
 
     fun begin(context: Context, requestCode: Int, stepId: String, steps: List<ActionStep>) {
         val array = JSONArray()
@@ -22,9 +23,28 @@ object GestureRecordSessionStore {
             .putString(KEY_STEP_ID, stepId)
             .putString(KEY_STEPS_SNAPSHOT, array.toString())
             .putBoolean(KEY_PENDING_RETURN, false)
+            .putBoolean(KEY_FREE_MODE, false)
             .remove(KEY_RESULT_MESSAGE)
             .commit()
     }
+
+    /** 自由模式：无固定 stepId，录制期间连续追加多个手势步骤 */
+    fun beginFree(context: Context, requestCode: Int, steps: List<ActionStep>) {
+        val array = JSONArray()
+        steps.forEach { array.put(it.toJson()) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_REQUEST_CODE, requestCode)
+            .putString(KEY_STEP_ID, "")
+            .putString(KEY_STEPS_SNAPSHOT, array.toString())
+            .putBoolean(KEY_PENDING_RETURN, false)
+            .putBoolean(KEY_FREE_MODE, true)
+            .remove(KEY_RESULT_MESSAGE)
+            .commit()
+    }
+
+    fun isFreeMode(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_FREE_MODE, false)
 
     fun loadStepsSnapshot(context: Context): List<ActionStep>? {
         val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

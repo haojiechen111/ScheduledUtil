@@ -83,6 +83,7 @@ fun ExecutionStepsEditor(
     steps: SnapshotStateList<ActionStep>,
     onTestStepFrom: (Int) -> Unit,
     onRecordGesture: (String) -> Unit,
+    onRecordFreeGesture: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var expandedStepId by remember { mutableStateOf<String?>(null) }
@@ -164,6 +165,41 @@ fun ExecutionStepsEditor(
                 expandedStepId = step.id
             }
         )
+
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "自由记忆手势",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "进入后连续操作：每次点击/滑动自动记为一步，点「完成」结束，所有手势按顺序追加为多个步骤。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = onRecordFreeGesture,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        Icons.Outlined.Timeline,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text("开始自由记忆", modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+        }
 
         if (steps.isEmpty()) {
             Card(
@@ -863,13 +899,44 @@ private fun StepEditorCard(
                     ) {
                         Text(if (step.patternData.isBlank()) "记忆手势" else "重新记忆")
                     }
-                    OutlinedTextField(
-                        value = step.patternData,
-                        onValueChange = { onUpdate(step.copy(patternData = it)) },
-                        label = { Text("路径坐标（可手动编辑）") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
+                    val gesturePoints = GesturePathCodec.parse(step.patternData)
+                    if (gesturePoints.size <= 1) {
+                        // 单点（点击）：X / Y 分开输入，无需手打逗号
+                        val px = gesturePoints.firstOrNull()?.first ?: 0f
+                        val py = gesturePoints.firstOrNull()?.second ?: 0f
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FloatField(
+                                value = px,
+                                label = "X 坐标",
+                                modifier = Modifier.weight(1f),
+                                onValueChange = { x ->
+                                    onUpdate(step.copy(patternData = "${x.toInt()},${py.toInt()}"))
+                                }
+                            )
+                            FloatField(
+                                value = py,
+                                label = "Y 坐标",
+                                modifier = Modifier.weight(1f),
+                                onValueChange = { y ->
+                                    onUpdate(step.copy(patternData = "${px.toInt()},${y.toInt()}"))
+                                }
+                            )
+                        }
+                    } else {
+                        // 多点（滑动）：X/Y 无法表达，保留原始路径文本供高级编辑
+                        Text(
+                            "滑动路径（${gesturePoints.size} 个点），如需精调可编辑下方坐标串",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = step.patternData,
+                            onValueChange = { onUpdate(step.copy(patternData = it)) },
+                            label = { Text("路径坐标 x,y;x,y…") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
                     LongField(
                         value = step.patternDurationMs,
                         label = "手势时长 (ms)",
